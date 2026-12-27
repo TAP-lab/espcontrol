@@ -223,6 +223,9 @@ script:
                                  id(${media_title_font})->get_lv_font(),
                                  id(${icon_font})->get_lv_font(),
                                  id(screensaver_wake_touch_guard_active));
+          tile_pin_refresh(active, id(${cover_art_title_font})->get_lv_font(),
+                           id(${media_title_font})->get_lv_font(),
+                           id(${icon_font})->get_lv_font());
       - script.execute: cover_art_update_playback_control
 
   # The controller owns decisions; this adapter is the only path that applies

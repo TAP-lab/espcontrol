@@ -16,6 +16,14 @@ text:
     initial_value: ""
     on_value:
       then:
+        # A saved layout means first-time Home Assistant setup is finished.
+        - if:
+            condition:
+              lambda: 'return !id(button_order).state.empty() && !id(ha_actions_acknowledged);'
+            then:
+              - globals.set:
+                  id: ha_actions_acknowledged
+                  value: 'true'
         - if:
             condition:
               lambda: |-

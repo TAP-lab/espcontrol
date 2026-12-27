@@ -269,6 +269,8 @@ inline std::string card_color_options_normalized(const std::string &options) {
     out += "card_active_color=" + mode;
   }
   if (mode == "custom" && !on.empty()) out += ",card_on_color=" + on;
+  // Preserved alongside the colours: it applies to every card type.
+  if (cfg_option_token_present(options, "pin_protect")) out += out.empty() ? "pin_protect" : ",pin_protect";
   return out;
 }
 
@@ -281,7 +283,7 @@ inline std::string options_without_card_colors(const std::string &options) {
     const auto token = std::string_view(options).substr(start, end - start);
     if (token.compare(0, 14, "card_on_color=") != 0 &&
         token.compare(0, 15, "card_off_color=") != 0 &&
-        token.compare(0, 18, "card_active_color=") != 0) {
+        token.compare(0, 18, "card_active_color=") != 0 && token != "pin_protect") {
       if (!token.empty()) {
         if (!out.empty()) out += ",";
         out += token;

@@ -3,7 +3,7 @@ import { state } from "../state/app_instance";
 import { subpageKind } from "./config_subpage_options";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import * as EspControlModel from "../model";
-import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
+import { setConfigOption, configOptionEnabled, configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
 import {
     decodeSensorColorRules, encodeSensorColorRules, extendedSensorColorCondition, firstSensorColorRule, SENSOR_COLOR_RULES_OPTION,
     SENSOR_THRESHOLD_COLORS_OPTION, sensorColorRulesSupported, sensorThresholdColorsSupported,
@@ -886,6 +886,19 @@ export function createButtonSettingsFeature(
             });
             panel.appendChild(patternField.field);
         }
+        if (b.type !== "screen_lock") {
+            const pinToggle = toggleRow("Require PIN", idPrefix + "pin-protect",
+                configOptionEnabled(b.options, "pin_protect"));
+            pinToggle.input.addEventListener("change", () => {
+                b.options = setConfigOption(b.options, "pin_protect", pinToggle.input.checked);
+                saveField("options", b.options);
+            });
+            panel.appendChild(pinToggle.row);
+            const pinHint = document.createElement("div");
+            pinHint.className = "sp-setting-note";
+            pinHint.textContent = "Uses the panel PIN. Set it with a Screen Lock card or in the screensaver settings.";
+            panel.appendChild(pinHint);
+        }
         retainSupportingInformation();
         const supportingInformationPanel = document.createElement("div");
         let groupedSettings: ReturnType<typeof groupCardSettingsFields> | undefined;
@@ -926,7 +939,8 @@ export function createButtonSettingsFeature(
                     saveField("options", b.options);
                     preview.renderDraft();
                 }, () => {
-                    b.options = withoutCardColorOptions(b.options);
+                    const protect = configOptionEnabled(b.options, "pin_protect");
+                    b.options = setConfigOption(withoutCardColorOptions(b.options), "pin_protect", protect);
                     resetConditionalColours?.();
                     customActiveColor = "";
                     refreshActiveColourControls?.();

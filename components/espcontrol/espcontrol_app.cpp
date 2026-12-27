@@ -42,6 +42,7 @@
 #include "screensaver_pin_endpoint.h"
 #include "gpio_relays_endpoint.h"
 #include "clock_bar_endpoint.h"
+#include "web_password_endpoint.h"
 
 // Optional bridge for the IDF event stream. Both callers run on the firmware
 // loop; no HTTP-task request or full configuration read is needed.
@@ -68,6 +69,7 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::register_display_capture_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
+  espcontrol::register_web_password_endpoint(*server);
 #ifdef USE_ESPCONTROL_GPIO_RELAYS
   // The web server can register handlers before EspControlApp::setup().
   espcontrol::register_gpio_relays_endpoint(*server);

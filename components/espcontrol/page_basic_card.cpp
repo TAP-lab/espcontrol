@@ -85,6 +85,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   const auto stored_type = store.field(*card, CardField::TYPE);
   const auto precision = store.field(*card, CardField::PRECISION);
   const std::string options(store.field(*card, CardField::OPTIONS));
+  out.pin_protect = stored_type != "screen_lock" && cfg_option_token_present(options, "pin_protect");
   const auto preview_type = subpage_card_preview_type(stored_type, out.entity, out.sensor, options);
   const auto type = preview_type.empty() ? stored_type : preview_type;
   if (!preview_type.empty()) out.folder_mode = BasicFolderMode::PREVIEW;

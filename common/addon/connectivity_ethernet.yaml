@@ -64,7 +64,7 @@ script:
                 then:
                   - if:
                       condition:
-                        lambda: 'return id(button_order).state.empty();'
+                        lambda: 'return id(button_order).state.empty() && !id(ha_actions_acknowledged);'
                       then:
                         - script.execute: setup_screen_dim_cancel
                         - script.execute: clock_bar_hide

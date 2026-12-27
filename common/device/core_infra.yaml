@@ -271,6 +271,14 @@ web_server:
       name: "Firmware"
       sorting_weight: 40
 button:
+  # Recovery for a forgotten web interface password.
+  - platform: template
+    name: "Web Interface: Remove Password"
+    icon: mdi:lock-reset
+    entity_category: config
+    on_press:
+      - lambda: 'espcontrol::web_password().clear();'
+
   - platform: restart
     name: "${entity_display_restart}"
 

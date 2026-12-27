@@ -643,6 +643,12 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         var screensaverCard: any = makeCollapsibleCard("Screensaver", ssBody, true, ssBadge);
         screensaverPinCard = makeCollapsibleCard("Pin Protection", pinSettings.body, true, pinBadge);
         screensaverPinCard.hidden = pinSettings.body.hidden;
+        const webPasswordBody = document.createElement("div");
+        const webPasswordLink = document.createElement("a");
+        webPasswordLink.href = "/password";
+        webPasswordLink.textContent = "Set or change the password for this web page";
+        webPasswordBody.appendChild(webPasswordLink);
+        const webPasswordCard = makeCollapsibleCard("Web Password", webPasswordBody, true);
         var idleBody: any = document.createElement("div");
         idleBody.appendChild(fieldLabel("Return Home After"));
         var hsSelect: any = document.createElement("select");
@@ -694,6 +700,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             screensaverCard,
             scheduleCard,
             screensaverPinCard,
+            webPasswordCard,
         ]);
         const volumeIncrement = selectField(
             "Volume Increment", "sp-set-volume-increment",

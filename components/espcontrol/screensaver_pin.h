@@ -53,6 +53,12 @@ class ScreensaverPin {
     sleeping_ = false;
     locked_ = enabled_ && !pin_.empty();
   }
+  // Check for PIN protected tiles. Uses the saved PIN whether or not the
+  // screensaver lock is turned on.
+  bool matches(const std::string &entry) const {
+    Guard guard(mutex_);
+    return !pin_.empty() && entry == pin_;
+  }
   bool submit(const std::string &entry) {
     Guard guard(mutex_);
     if ((!locked_ && !manual_locked_) || pin_.empty()) return true;

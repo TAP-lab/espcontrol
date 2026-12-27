@@ -13,6 +13,7 @@
 #include "button_grid_continuous_corners.h"
 #include "clock_screen_cover.h"
 #include "application_scene_runtime.h"
+#include "tile_pin_hook.h"
 #include "page_scene_selection.h"
 #include "page_counted_arena.h"
 #include "page_alarm_commands.h"

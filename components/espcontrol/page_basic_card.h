@@ -95,6 +95,8 @@ struct BasicCardDefinition {
     return folder_mode == BasicFolderMode::ALARM && entity.rfind("alarm_control_panel.", 0) == 0;
   }
   ClimateCardOptions climate;
+  // Taps and slider drags need the panel PIN first. (Fills existing padding.)
+  bool pin_protect{false};
   MediaActionOptions media;
   union {
     weather::View forecast_view{weather::View::DAILY};

@@ -121,6 +121,8 @@ class AsyncWebServer {
 };
 '''
 source += abort.group(0).replace("OTARequestHandler::", "AsyncWebHandler::") + "\n"
+# The panel password gate has its own checks; uploads here are already authorised.
+source += "static bool runtime_auth_gate(AsyncWebServerRequest *) { return true; }\n"
 source += method.group(0) + "\n"
 source += r'''
 bool check(const char *name,const std::string &body,bool success,int status=400) {

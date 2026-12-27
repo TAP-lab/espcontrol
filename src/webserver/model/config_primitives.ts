@@ -110,14 +110,16 @@ export function normalizedCardColorOptions(options: unknown): string {
   const out = off ? ["card_off_color=" + off] : [];
   if (mode !== "matching") out.push("card_active_color=" + mode);
   if (mode === "custom" && on) out.push("card_on_color=" + on);
+  // Preserved alongside the colours: it applies to every card type.
+  if (configOptionEnabled(options, "pin_protect")) out.push("pin_protect");
   return out.join(",");
 }
 
 export function withoutCardColorOptions(options: unknown): string {
   const text = String(options || "");
-  if (!text.includes("card_") && !text.startsWith(",") && !text.endsWith(",") && !text.includes(",,")) return text;
+  if (!text.includes("card_") && !text.includes("pin_protect") && !text.startsWith(",") && !text.endsWith(",") && !text.includes(",,")) return text;
   return text.split(",").filter((part) =>
-    !CARD_COLOR_OPTIONS.some((name) => part.indexOf(name + "=") === 0),
+    part !== "pin_protect" && !CARD_COLOR_OPTIONS.some((name) => part.indexOf(name + "=") === 0),
   ).filter(Boolean).join(",");
 }
 

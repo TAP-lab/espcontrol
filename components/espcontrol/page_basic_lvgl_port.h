@@ -117,6 +117,8 @@ struct PageBasicActions {
   // Optional pooled device route. Admission only; never send from this callback.
   void (*device)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
   void (*slider_toggle)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
+  // Show the PIN keypad for a protected card; call pin_unlock() on success.
+  void (*pin_request)(void*, PageBindingToken){nullptr};
 };
 inline const lv_style_transition_dsc_t *page_basic_push_transition() {
   static const lv_style_prop_t properties[]={LV_STYLE_BG_COLOR,LV_STYLE_PROP_INV};
@@ -377,6 +379,21 @@ class PageBasicLvglPort final:public PageRendererPort {
       return false;
     click(shell);
     return true;
+  }
+  // The correct PIN was entered for this exact binding. Slider cards stay open
+  // briefly so they can be adjusted; other cards run their tap action once.
+  bool pin_unlock(PageBindingToken token) {
+    if (token.shell >= Slots || !same(token, shells_[token.shell].token) || !input_enabled() ||
+        !actions_.valid || !actions_.valid(actions_.owner, token))
+      return false;
+    unlocked_ = token;
+    unlocked_at_ = lv_tick_get();
+    auto *slider = widgets_[token.shell].slider;
+    if (slider && lv_obj_has_flag(slider, LV_OBJ_FLAG_CLICKABLE) && !lv_obj_has_flag(slider, LV_OBJ_FLAG_HIDDEN))
+      return true;
+    const bool ran = activate(token);
+    unlocked_ = {};
+    return ran;
   }
   // Scalar-only overlay notification: safe even during HA/LVGL dispatch.
   // Keep origin bindings/artwork alive. The scene also cancels queued commands
@@ -1166,6 +1183,18 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
 
  private:
+  static constexpr uint32_t PIN_SLIDER_UNLOCK_MS = 15000;
+  PageBindingToken unlocked_{};
+  uint32_t unlocked_at_{0};
+  template <typename ShellRef>
+  bool pin_locked(const ShellRef &shell) const {
+    if (shell.token.back || !shell.definition || !shell.definition->definition.pin_protect) return false;
+    return !same(unlocked_, shell.token) || lv_tick_elaps(unlocked_at_) >= PIN_SLIDER_UNLOCK_MS;
+  }
+  void request_pin(PageBindingToken token) {
+    if (actions_.pin_request && actions_.valid && actions_.valid(actions_.owner, token))
+      actions_.pin_request(actions_.owner, token);
+  }
   bool feedback_current(PageBindingToken token) const {
     return actions_.bound ? actions_.bound(actions_.owner, token)
                           : actions_.valid && actions_.valid(actions_.owner, token);
@@ -3371,6 +3400,9 @@ class PageBasicLvglPort final:public PageRendererPort {
         !port->actions_.valid(port->actions_.owner, shell->token))
       return;
     shell->pressed = shell->token;
+    // Nothing may happen on touch-down; click() asks for the PIN.
+    if (port->pin_locked(*shell))
+      return;
     if (shell->token.back ||
         (shell->definition && shell->definition->definition.opens_subpage())) {
       // Queue navigation on touch-down. Waiting for CLICKED first renders the
@@ -3414,6 +3446,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(!same(origin,shell->token)||!port->actions_.valid||!port->actions_.valid(port->actions_.owner,origin))return;
     if(origin.back){if(port->actions_.back)port->actions_.back(port->actions_.owner,origin);return;}
     if(!shell->definition)return;
+    if (port->pin_locked(*shell)) {
+      port->request_pin(origin);
+      return;
+    }
     const auto &definition=shell->definition->definition;
     if (definition.ha_input && !timer_card(*shell) &&
         shell->button_press_connection != port->state_.connection_generation())

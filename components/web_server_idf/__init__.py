@@ -41,6 +41,12 @@ async def to_code(config):
         digest = hashlib.sha256(script.encode("utf-8")).hexdigest()
         cg.add_define("ESPCONTROL_EDITOR_ETAG", f'W/"{digest}"')
 
+    # Compile Digest authentication even without YAML credentials, so a password
+    # can be set on the panel. YAML web_server.auth keeps its own scheme.
+    if not CORE.config.get("web_server", {}).get("auth"):
+        cg.add_define("USE_WEBSERVER_AUTH")
+        cg.add_define("USE_WEBSERVER_AUTH_DIGEST")
+
     version = Version.parse(__version__)
     if (version.major, version.minor) < (2026, 11):
         from esphome.components.web_server import ota as web_server_ota

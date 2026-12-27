@@ -1,5 +1,6 @@
 #pragma once
 
+#include "tile_pin_hook.h"
 #include <cstdio>
 
 #include "theme_palette.h"
@@ -1330,6 +1331,14 @@ private:
     };
     a.confirmation = [](void *o, PageBindingToken t, uint32_t c, bool on) {
       self(o).confirm(t, c, on);
+    };
+    a.pin_request = [](void *o, PageBindingToken t) {
+      if (!grid_valid(o, t) || !tile_pin_prompt())
+        return;
+      tile_pin_prompt()([o, t]() {
+        if (grid_valid(o, t))
+          self(o).view_.pin_unlock(t);
+      });
     };
     a.screen_locked = [](void *) {
       return espcontrol::screensaver_pin().locked();

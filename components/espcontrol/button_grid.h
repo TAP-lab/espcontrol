@@ -66,6 +66,7 @@
 #include "network_status.h"
 #include "button_grid_alarm.h"
 #include "screensaver_pin_ui.h"
+#include "tile_pin_ui.h"
 #include "button_grid_navigation.h"
 #include "theme_runtime_ui.h"
 #include "button_grid_grid.h"

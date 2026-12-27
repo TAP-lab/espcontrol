@@ -313,6 +313,28 @@ void AsyncWebServer::begin() {
 }
 
 extern "C" bool espcontrol_allow_web_write(httpd_req_t *request) __attribute__((weak));
+extern "C" bool espcontrol_runtime_web_credentials(char *username, size_t username_size, char *password,
+                                                   size_t password_size) __attribute__((weak));
+extern "C" bool espcontrol_web_path_is_public(const char *path) __attribute__((weak));
+
+// Applies the password set on the panel to every route, including ones that
+// ESPHome would otherwise serve openly. Returns false after sending a 401.
+static bool runtime_auth_gate(AsyncWebServerRequest *request) {
+#ifdef USE_WEBSERVER_AUTH
+  if (espcontrol_runtime_web_credentials == nullptr || request->method() == HTTP_OPTIONS) return true;
+  if (espcontrol_web_path_is_public != nullptr) {
+    char url_buf[AsyncWebServerRequest::URL_BUF_SIZE];
+    if (espcontrol_web_path_is_public(request->url_to(url_buf).c_str())) return true;
+  }
+  // authenticate() with no fixed credentials falls back to the panel password.
+  if (request->authenticate("", "")) return true;
+  request->requestAuthentication();
+  return false;
+#else
+  (void) request;
+  return true;
+#endif
+}
 
 esp_err_t AsyncWebServer::request_post_handler(httpd_req_t *r) {
 #ifdef USE_WEBSERVER_OTA_DISABLED
@@ -400,6 +422,7 @@ esp_err_t AsyncWebServer::handle_raw_body_(httpd_req_t *r, const char *content_t
     if (candidate->canHandle(&req)) { handler = candidate; break; }
   }
   if (handler == nullptr) return this->request_handler_(&req);
+  if (!runtime_auth_gate(&req)) return ESP_OK;
   if (!handler->canReceiveBody(&req)) return ESP_OK;
   const size_t total = r->content_len;
   if (total > handler->maximumBodySize()) {
@@ -428,6 +451,7 @@ esp_err_t AsyncWebServer::request_handler(httpd_req_t *r) {
 }
 
 esp_err_t AsyncWebServer::request_handler_(AsyncWebServerRequest *request) const {
+  if (!runtime_auth_gate(request)) return ESP_OK;
   if (handle_firmware_version_request(request) || handle_editor_loader_request(request)) {
     return ESP_OK;
   }
@@ -884,8 +908,16 @@ DigestAuthResult check_digest_auth(const char *username, const char *password, c
 #endif  // USE_WEBSERVER_AUTH_DIGEST
 
 bool AsyncWebServerRequest::authenticate(const char *username, const char *password) const {
+  char runtime_username[16];
+  char runtime_password[65];
   if (username == nullptr || password == nullptr || *username == 0) {
-    return true;
+    if (espcontrol_runtime_web_credentials == nullptr ||
+        !espcontrol_runtime_web_credentials(runtime_username, sizeof(runtime_username), runtime_password,
+                                            sizeof(runtime_password))) {
+      return true;
+    }
+    username = runtime_username;
+    password = runtime_password;
   }
   auto auth = this->get_header("Authorization");
   if (!auth.has_value()) {
@@ -1811,6 +1843,7 @@ esp_err_t AsyncWebServer::handle_multipart_upload_(httpd_req_t *r, const char *c
   }
 
   AsyncWebServerRequest req(r);
+  if (!runtime_auth_gate(&req)) return ESP_OK;
   AsyncWebHandler *handler = nullptr;
   for (auto *h : this->handlers_) {
     if (h->canHandle(&req)) {

@@ -859,6 +859,7 @@ struct Fixture {
   std::array<uint8_t,8192>document{};size_t size{0};alignas(std::max_align_t)std::array<uint8_t,65536>arena{};PageStore store;
 };
 template<size_t Slots>struct Actions {
+  size_t pin_requests{0};
   PageBasicLvglPort<Slots>* basic_port{nullptr};
   PageMediaSeekProof seek_proof;
   bool admitted{false};
@@ -938,6 +939,11 @@ template<size_t Slots>struct Actions {
     auto result =
         PageBasicActions{this, icon, valid, toggle, open, back, climate, action, action, action, media, seek};
     result.bound = bound;
+    result.pin_request = [](void* owner, PageBindingToken token) {
+      auto& a = *static_cast<Actions*>(owner);
+      ++a.pin_requests;
+      a.last = token;
+    };
     result.screen_locked = [](void* owner) { return static_cast<Actions*>(owner)->locked; };
     result.screen_lock = [](void* owner, PageBindingToken token, bool saver) {
       auto& a = *static_cast<Actions*>(owner);
@@ -950,6 +956,46 @@ template<size_t Slots>struct Actions {
   }
 };
 void click(lv_obj_t *object){lv_obj_send_event(object,LV_EVENT_PRESSED,nullptr);lv_obj_send_event(object,LV_EVENT_RELEASED,nullptr);lv_obj_send_event(object,LV_EVENT_CLICKED,nullptr);}
+// A protected card must do nothing until pin_unlock() is called for it.
+template <size_t Slots>
+void pin_protect_profile(const DeviceUiLimits& limits) {
+  Fixture fixture(limits, "switch.gate;Gate;Auto;Auto;;;;;pin_protect");
+  Arena arena;
+  Subscriptions subscriptions;
+  PageCardDependencies dependencies;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {128, 128, 8192});
+  auto* page = lv_obj_create(lv_screen_active());
+  std::array<PageBasicWidgets, Slots> widgets{};
+  for (auto& w : widgets) {
+    w.button = lv_button_create(page);
+    w.icon = lv_label_create(w.button);
+    w.label = lv_label_create(w.button);
+    w.sensor_container = lv_obj_create(w.button);
+    w.value = lv_label_create(w.sensor_container);
+    w.unit = lv_label_create(w.sensor_container);
+  }
+  PageBasicTheme theme;
+  Actions<Slots> actions;
+  {
+    PageBasicLvglPort<Slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme,
+                                  actions.callbacks());
+    assert(port.initialize());
+    PageRendererRuntime<Slots> renderer(limits, arena, port);
+    actions.renderer = &renderer;
+    assert(renderer.prepare(fixture.store) && state.prepare(fixture.store));
+    renderer.activate_prepared(fixture.store);
+    state.activate_prepared(fixture.store);
+    renderer.update_visible();
+    click(widgets[0].button);
+    assert(actions.toggles == 0 && actions.pin_requests == 1);
+    assert(port.pin_unlock(actions.last) && actions.toggles == 1);
+    // The grant is spent: the next tap asks again.
+    click(widgets[0].button);
+    assert(actions.toggles == 1 && actions.pin_requests == 2);
+    assert(!port.pin_unlock(PageBindingToken{}) && actions.toggles == 1);
+  }
+  lv_obj_del(page);
+}
 template<size_t Slots>void profile(const DeviceUiLimits &limits) {
   Fixture fixture(limits);Arena arena;Subscriptions subscriptions;PageCardDependencies dependencies;
   PageEntityStateRuntime state(dependencies,arena,subscriptions,{2048,2048,8192});
@@ -8053,15 +8099,19 @@ int main() {
       switch (limits.slot_count) {
         case 6:
           screen_lock_profile<6>(limits);
+          pin_protect_profile<6>(limits);
           break;
         case 9:
           screen_lock_profile<9>(limits);
+          pin_protect_profile<9>(limits);
           break;
         case 15:
           screen_lock_profile<15>(limits);
+          pin_protect_profile<15>(limits);
           break;
         case 20:
           screen_lock_profile<20>(limits);
+          pin_protect_profile<20>(limits);
           break;
         default:
           assert(false);
@@ -8602,6 +8652,7 @@ int main() {
         profile<6>(limits);
         input_epoch_profile<6>(limits);
         screen_lock_profile<6>(limits);
+        pin_protect_profile<6>(limits);
         confirmation_profile<6>(limits);
         qr_tile_profile<6>(limits);
         status_action_profile<6>(limits);
@@ -8638,6 +8689,7 @@ int main() {
         profile<9>(limits);
         input_epoch_profile<9>(limits);
         screen_lock_profile<9>(limits);
+        pin_protect_profile<9>(limits);
         confirmation_profile<9>(limits);
         qr_tile_profile<9>(limits);
         status_action_profile<9>(limits);
@@ -8677,6 +8729,7 @@ int main() {
         profile<15>(limits);
         input_epoch_profile<15>(limits);
         screen_lock_profile<15>(limits);
+        pin_protect_profile<15>(limits);
         confirmation_profile<15>(limits);
         qr_tile_profile<15>(limits);
         status_action_profile<15>(limits);
@@ -8713,6 +8766,7 @@ int main() {
         profile<20>(limits);
         input_epoch_profile<20>(limits);
         screen_lock_profile<20>(limits);
+        pin_protect_profile<20>(limits);
         confirmation_profile<20>(limits);
         qr_tile_profile<20>(limits);
         status_action_profile<20>(limits);

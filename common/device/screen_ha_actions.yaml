@@ -11,6 +11,15 @@ esphome:
       then:
         - lambda: 'register_theme_static_page(id(ha_actions_page)->obj);'
 
+globals:
+  # Set once the user has dismissed this screen or saved a layout. The saved
+  # layout loads a few seconds after boot, so an empty button_order at connect
+  # time does not mean the panel is new.
+  - id: ha_actions_acknowledged
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+
 lvgl:
   pages:
     - id: ha_actions_page
@@ -88,6 +97,10 @@ lvgl:
                         on_press:
                           then:
                             - lambda: 'if (auto *input = lv_indev_active()) lv_indev_wait_release(input);'
+                            - globals.set:
+                                id: ha_actions_acknowledged
+                                value: 'true'
+                            - lambda: 'global_preferences->sync();'
                             - script.execute: navigate_after_api
                         widgets:
                           - label:
