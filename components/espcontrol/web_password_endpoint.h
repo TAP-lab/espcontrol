@@ -27,7 +27,13 @@ inline constexpr char WEB_PASSWORD_PAGE[] = R"html(<!doctype html>
 <script>
 const $=id=>document.getElementById(id);
 async function call(body){
-  const r=await fetch("/api/v1/web-password",body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let init={};
+  if(body!==undefined){
+    // The panel rejects writes that do not carry its current settings epoch.
+    const session=await (await fetch("/api/v1/reset",{cache:"no-store"})).json();
+    init={method:"POST",headers:{"Content-Type":"application/json","X-EspControl-Epoch":String(session.epoch)},body:JSON.stringify(body)};
+  }
+  const r=await fetch("/api/v1/web-password",init);
   if(!r.ok)throw new Error(await r.text());
   return r.json();
 }
